@@ -10,9 +10,10 @@ interface Order {
   buyer: string;
   style: string;
   dueDate: string;
-  bundles: number;
-  packed: number;
-  progress: number;
+  // Sent to owners and supervisors only.
+  bundles?: number;
+  packed?: number;
+  progress?: number;
   waiting: Record<string, number>;
 }
 
@@ -40,6 +41,7 @@ export function Board({ user }: { user: User }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [only, setOnly] = useState('');
+  const [toast, setToast] = useState('');
   const canAdvance = user.role !== 'WORKER';
 
   const load = useCallback(async () => {
@@ -68,11 +70,18 @@ export function Board({ user }: { user: User }) {
     };
   }, [load]);
 
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(''), 2500);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
   async function advance(orderId: string, stageId: number) {
     setBusy(true);
     const res = await fetch(`/api/orders/${orderId}/stages/${stageId}/advance`, { method: 'POST' })
       .catch(() => null);
     await load();
+    if (res?.ok) setToast('Bundle marked done. Undo it from the Scan tab.');
     if (!res?.ok) setMessage((await res?.json().catch(() => null))?.message ?? 'Not saved. Try again.');
     setBusy(false);
   }
@@ -85,13 +94,28 @@ export function Board({ user }: { user: User }) {
       </p>
       <p role="alert" className="min-h-6 text-alert">{message}</p>
 
-      {data && (
+      <AnimatePresence>
+        {toast && (
+          <motion.p role="status" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }}
+            className="fixed inset-x-4 bottom-24 z-20 mx-auto max-w-sm rounded-2xl bg-thread p-4 text-center text-denim shadow-xl md:bottom-8">
+            {toast}
+          </motion.p>
+        )}
+      </AnimatePresence>
+
+      {!data && !message && (
+        <div aria-label="Loading board" className="grid gap-3 md:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="h-40 animate-pulse rounded-2xl bg-white/5" />)}
+        </div>
+      )}
+
+      {data && canAdvance && (
         <dl className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
           {[
             ['Open orders', data.orders.length],
             ['Bundles in progress', data.stages.reduce((n, s) => n + waitingAt(data.orders, s.id), 0)],
-            ['Bundles packed', data.orders.reduce((n, o) => n + o.packed, 0)],
-            ['Due within 3 days', data.orders.filter((o) => o.progress < 100 && dueChip(o.dueDate).tone.includes('denim')).length],
+            ['Bundles packed', data.orders.reduce((n, o) => n + (o.packed ?? 0), 0)],
+            ['Due within 3 days', data.orders.filter((o) => (o.progress ?? 0) < 100 && dueChip(o.dueDate).tone.includes('denim')).length],
           ].map(([label, value], i) => (
             <motion.div key={label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.06 }} className="rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -102,7 +126,7 @@ export function Board({ user }: { user: User }) {
         </dl>
       )}
 
-      {data && (
+      {data && canAdvance && (
         <>
           <FlowLine stages={data.stages.map((s) => ({ name: s.name, waiting: waitingAt(data.orders, s.id) }))} />
           <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
@@ -116,7 +140,7 @@ export function Board({ user }: { user: User }) {
         </>
       )}
 
-      <ol className="grid gap-4 md:grid-cols-4">
+      <ol className={`grid gap-4 ${canAdvance ? 'md:grid-cols-4' : 'mx-auto max-w-md'}`}>
         {data?.stages.map((stage, column) => (
           <li
             key={stage.id}
@@ -154,13 +178,13 @@ export function Board({ user }: { user: User }) {
                         animate={{ color: '#eef0f6' }}
                         transition={{ duration: 1.2 }}
                       >
-                        {order.waiting[stage.id]} of {order.bundles}
+                        {order.waiting[stage.id]}{canAdvance && ` of ${order.bundles}`}
                       </motion.strong>{' '}
-                      bundles here
+                      {canAdvance ? 'bundles here' : 'bundles waiting'}
                     </p>
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <p className="text-xs text-muted">{order.code}<br />Due {shortDate(order.dueDate)}</p>
-                      <Ring percent={order.progress} />
+                      {order.progress !== undefined && <Ring percent={order.progress} />}
                     </div>
                     {canAdvance && (
                       <button

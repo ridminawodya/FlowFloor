@@ -94,7 +94,7 @@ export function App() {
 
         {view === 'Board' && team.length > 0 && (
           <section className="mt-10">
-            <h2 className="font-display text-2xl">Team</h2>
+            <h2 className="font-display text-2xl">{user.role === 'OWNER' ? 'Team' : 'Floor workers'}</h2>
             <ul className="mt-3 divide-y divide-white/10">
               {team.map((person) => (
                 <li key={person.id} className="flex justify-between gap-3 py-2">

@@ -34,11 +34,13 @@ export class BoardController {
 
   // A bundle waits at the first stage that has no scan for it.
   @Get('board')
-  async board() {
+  async board(@Req() req: AuthedRequest) {
     const { stages, orders } = await this.load();
-    return {
-      stages: stages.map(({ id, name }) => ({ id, name })),
-      orders: orders.map((order) => {
+    // Workers receive only their own stage and the work waiting there.
+    const worker = req.user.role === 'WORKER';
+    const own = req.user.stage?.id;
+    const visible = worker ? stages.filter((s) => s.id === own) : stages;
+    const rows = orders.map((order) => {
         const waiting: Record<number, number> = {};
         let steps = 0;
         let packed = 0;
@@ -50,18 +52,28 @@ export class BoardController {
           else packed++;
         }
         const total = order.bundles.length * stages.length;
-        return {
+        const common = {
           id: order.id,
           code: order.code,
           buyer: order.buyer,
           style: order.style,
           dueDate: order.dueDate.toISOString().slice(0, 10),
+        };
+        if (worker) {
+          const mine = own && waiting[own];
+          return { ...common, waiting: mine ? { [own]: mine } : {} };
+        }
+        return {
+          ...common,
           bundles: order.bundles.length,
           packed,
           progress: total ? Math.round((steps / total) * 100) : 0,
           waiting,
         };
-      }),
+      });
+    return {
+      stages: visible.map(({ id, name }) => ({ id, name })),
+      orders: worker ? rows.filter((o) => Object.keys(o.waiting).length) : rows,
     };
   }
 

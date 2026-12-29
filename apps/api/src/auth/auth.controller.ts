@@ -75,9 +75,10 @@ export class AuthController {
   @Get('staff')
   @UseGuards(AuthGuard)
   @Roles('OWNER', 'SUPERVISOR')
-  staff() {
+  staff(@Req() req: AuthedRequest) {
+    // Supervisors manage the floor, so they see floor workers only.
     return this.db.user.findMany({
-      where: { active: true },
+      where: { active: true, ...(req.user.role === 'SUPERVISOR' && { role: 'WORKER' as const }) },
       select: userSelect,
       orderBy: { staffCode: 'asc' },
     });

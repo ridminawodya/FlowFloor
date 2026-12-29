@@ -38,7 +38,7 @@ export function Login({ onSignIn }: { onSignIn: (user: User) => void }) {
       animate={attempt ? { x: [0, -8, 8, -4, 0] } : undefined}
       transition={{ duration: 0.3 }}
       onSubmit={submit}
-      className="mx-auto mt-16 max-w-sm rounded-xl border-t-2 border-dashed border-tailor bg-panel p-6"
+      className="mx-auto mt-4 max-w-sm rounded-xl border-t-2 border-dashed border-tailor bg-panel p-6"
     >
       <img src="/icon.svg" alt="" className="size-16" />
       <h1 className="mt-4 font-display text-4xl">FlowFloor</h1>
