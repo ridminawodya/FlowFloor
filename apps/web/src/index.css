@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+@theme {
+  --color-denim: #141b33;
+  --color-panel: #1e2745;
+  --color-chalk: #eef0f6;
+  --color-muted: #a3abc6;
+  --color-tailor: #f2cf5b;
+  --color-thread: #4fc3b5;
+  --color-alert: #f07c6c;
+  --font-sans: "Barlow", system-ui, sans-serif;
+  --font-display: "Barlow Semi Condensed", "Arial Narrow", sans-serif;
+}
+
+body {
+  background: var(--color-denim);
+  color: var(--color-chalk);
+  font-family: var(--font-sans);
+  color-scheme: dark;
+}
