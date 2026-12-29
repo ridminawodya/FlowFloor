@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import type { User } from './App';
+import { CountUp, FlowLine, Ring, stageColors } from './FlowLine';
 
 interface Order {
   id: string;
@@ -23,11 +24,22 @@ interface BoardData {
 const shortDate = (iso: string) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
+function dueChip(iso: string) {
+  const days = Math.round((Date.parse(`${iso}T00:00:00`) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
+  if (days < 0) return { text: `${-days}d overdue`, tone: 'bg-alert text-denim' };
+  if (days <= 3) return { text: days ? `${days}d left` : 'Due today', tone: 'bg-tailor text-denim' };
+  return { text: `${days}d left`, tone: 'bg-white/10 text-muted' };
+}
+
+const waitingAt = (orders: Order[], stageId: number) =>
+  orders.reduce((n, o) => n + (o.waiting[stageId] ?? 0), 0);
+
 export function Board({ user }: { user: User }) {
   const [data, setData] = useState<BoardData | null>(null);
   const [live, setLive] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [only, setOnly] = useState('');
   const canAdvance = user.role !== 'WORKER';
 
   const load = useCallback(async () => {
@@ -73,25 +85,67 @@ export function Board({ user }: { user: User }) {
       </p>
       <p role="alert" className="min-h-6 text-alert">{message}</p>
 
+      {data && (
+        <dl className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+          {[
+            ['Open orders', data.orders.length],
+            ['Bundles in progress', data.stages.reduce((n, s) => n + waitingAt(data.orders, s.id), 0)],
+            ['Bundles packed', data.orders.reduce((n, o) => n + o.packed, 0)],
+            ['Due within 3 days', data.orders.filter((o) => o.progress < 100 && dueChip(o.dueDate).tone.includes('denim')).length],
+          ].map(([label, value], i) => (
+            <motion.div key={label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.06 }} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <dt className="text-sm text-muted">{label}</dt>
+              <dd className="font-display text-4xl"><CountUp value={Number(value)} /></dd>
+            </motion.div>
+          ))}
+        </dl>
+      )}
+
+      {data && (
+        <>
+          <FlowLine stages={data.stages.map((s) => ({ name: s.name, waiting: waitingAt(data.orders, s.id) }))} />
+          <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+            {[{ id: '', buyer: 'All orders' }, ...data.orders].map((o) => (
+              <button key={o.id} onClick={() => setOnly(o.id)} aria-pressed={only === o.id}
+                className={`shrink-0 rounded-full border px-4 py-2 text-sm ${only === o.id ? 'border-tailor bg-tailor text-denim' : 'border-white/15'}`}>
+                {o.buyer}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
       <ol className="grid gap-4 md:grid-cols-4">
-        {data?.stages.map((stage) => (
+        {data?.stages.map((stage, column) => (
           <li
             key={stage.id}
-            className={`rounded-xl border-t-2 border-dashed border-tailor bg-white/5 p-3 ${user.stage?.id === stage.id ? 'order-first ring-2 ring-tailor md:order-none' : ''}`}
+            className={`rounded-2xl border border-white/10 bg-white/[0.03] p-3 ${user.stage?.id === stage.id ? 'order-first ring-2 ring-tailor md:order-none' : ''}`}
           >
-            <h2 className="font-display text-xl">{stage.name}</h2>
+            <h2 className="flex items-center justify-between border-b-2 pb-2 font-display text-xl" style={{ borderColor: stageColors[column % 4] }}>
+              {stage.name}
+              <span className="rounded-full bg-white/10 px-2.5 text-base">{waitingAt(data.orders, stage.id)}</span>
+            </h2>
+            {!waitingAt(data.orders, stage.id) && <p className="py-4 text-center text-sm text-muted">Nothing waiting</p>}
             <ul className="mt-2 space-y-2">
               <AnimatePresence initial={false}>
-                {data.orders.filter((o) => o.waiting[stage.id]).map((order) => (
+                {data.orders.filter((o) => o.waiting[stage.id] && (!only || o.id === only)).map((order) => (
                   <motion.li
                     key={order.id}
                     layout
                     initial={{ opacity: 0, x: -24 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: 24 }}
-                    className="rounded-lg bg-panel p-3"
+                    whileHover={{ y: -3 }}
+                    style={{ borderLeft: `4px solid ${stageColors[column % 4]}` }}
+                    className="rounded-xl border border-white/10 bg-panel p-3 shadow-lg shadow-black/20"
                   >
-                    <p className="font-medium">{order.buyer}</p>
+                    <p className="flex items-start justify-between gap-2 font-medium">
+                      {order.buyer}
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${dueChip(order.dueDate).tone}`}>
+                        {dueChip(order.dueDate).text}
+                      </span>
+                    </p>
                     <p className="text-sm text-muted">{order.style}</p>
                     <p className="mt-2 text-sm">
                       <motion.strong
@@ -104,20 +158,15 @@ export function Board({ user }: { user: User }) {
                       </motion.strong>{' '}
                       bundles here
                     </p>
-                    <div className="mt-2 h-1.5 rounded bg-white/10" role="progressbar"
-                      aria-label="Order progress" aria-valuenow={order.progress}>
-                      <motion.div className="h-full rounded bg-thread"
-                        animate={{ width: `${order.progress}%` }} initial={false} />
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <p className="text-xs text-muted">{order.code}<br />Due {shortDate(order.dueDate)}</p>
+                      <Ring percent={order.progress} />
                     </div>
-                    <p className="mt-1 flex justify-between text-xs text-muted">
-                      <span>{order.code}, {order.progress}%</span>
-                      <span>Due {shortDate(order.dueDate)}</span>
-                    </p>
                     {canAdvance && (
                       <button
                         disabled={busy}
                         onClick={() => advance(order.id, stage.id)}
-                        className="mt-3 w-full rounded-md border border-white/20 py-2 text-sm disabled:opacity-50"
+                        className="mt-3 w-full rounded-lg bg-white/10 py-2 text-sm disabled:opacity-50"
                       >
                         Mark 1 bundle done
                       </button>
@@ -129,11 +178,6 @@ export function Board({ user }: { user: User }) {
           </li>
         ))}
       </ol>
-      {data && (
-        <p className="mt-3 text-sm text-muted">
-          Packed bundles: {data.orders.reduce((n, o) => n + o.packed, 0)}
-        </p>
-      )}
     </section>
   );
 }

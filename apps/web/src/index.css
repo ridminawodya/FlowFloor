@@ -17,4 +17,33 @@ body {
   color: var(--color-chalk);
   font-family: var(--font-sans);
   color-scheme: dark;
+  min-height: 100vh;
+  background-image:
+    radial-gradient(60rem 30rem at 80% -10%, rgb(79 195 181 / 0.16), transparent),
+    radial-gradient(50rem 28rem at -10% 10%, rgb(242 207 91 / 0.1), transparent);
+  background-attachment: fixed;
 }
+
+button {
+  cursor: pointer;
+  transition: transform 0.15s, filter 0.15s;
+}
+button:hover:not(:disabled) { filter: brightness(1.15); }
+button:active:not(:disabled) { transform: scale(0.97); }
+button:disabled { cursor: default; }
+
+@media print {
+  body { background: white; }
+}
+
+.stitch {
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--color-tailor) 0 8px, transparent 8px 16px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stitch { animation: stitch 1.2s linear infinite; }
+  .scanline { animation: scan 2s ease-in-out infinite alternate; }
+}
+@keyframes stitch { to { background-position: 16px 0; } }
+@keyframes scan { from { top: 12%; } to { top: 88%; } }

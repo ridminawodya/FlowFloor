@@ -40,7 +40,9 @@ export function Login({ onSignIn }: { onSignIn: (user: User) => void }) {
       onSubmit={submit}
       className="mx-auto mt-16 max-w-sm rounded-xl border-t-2 border-dashed border-tailor bg-panel p-6"
     >
-      <h1 className="font-display text-3xl">FlowFloor</h1>
+      <img src="/icon.svg" alt="" className="size-16" />
+      <h1 className="mt-4 font-display text-4xl">FlowFloor</h1>
+      <p className="text-muted">Sign in to the workshop floor</p>
       <label className="mt-6 block">
         Staff code
         <input className={field} value={staffCode} onChange={(e) => setStaffCode(e.target.value)}

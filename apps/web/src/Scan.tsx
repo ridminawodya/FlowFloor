@@ -100,7 +100,13 @@ export function Scan({ user }: { user: User }) {
       <button onClick={() => setCamera(!camera)} className="w-full rounded-xl bg-tailor py-5 font-display text-2xl text-denim">
         {camera ? 'Stop camera' : 'Scan a bundle'}
       </button>
-      {camera && <video ref={video} muted playsInline className="mt-3 w-full rounded-xl border-2 border-tailor" />}
+      {camera && (
+        <div className="relative mt-3 overflow-hidden rounded-3xl">
+          <video ref={video} muted playsInline className="w-full" />
+          <div aria-hidden className="pointer-events-none absolute inset-8 rounded-2xl border-2 border-tailor/80 shadow-[0_0_0_999px_rgb(0_0_0/0.35)]" />
+          <div aria-hidden className="scanline absolute inset-x-10 h-0.5 bg-thread shadow-[0_0_12px_2px_#4fc3b5]" />
+        </div>
+      )}
 
       <label className="mt-4 block">
         Bundle code
@@ -124,6 +130,12 @@ export function Scan({ user }: { user: User }) {
         {result && (
           <motion.p key={result.message} initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
             className={`rounded-lg p-4 text-denim ${result.ok ? 'bg-thread' : 'bg-alert'}`}>
+            {result.ok && (
+              <svg viewBox="0 0 24 24" className="mx-auto mb-2 size-14" aria-hidden>
+                <motion.path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"
+                  initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.4 }} />
+              </svg>
+            )}
             {result.message}
           </motion.p>
         )}
