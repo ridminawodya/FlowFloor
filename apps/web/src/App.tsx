@@ -5,6 +5,7 @@ import { Landing } from './Landing';
 import { Labels } from './Labels';
 import { Login } from './Login';
 import { Scan } from './Scan';
+import { Orders } from './Orders';
 
 export interface User {
   id: string;
@@ -35,7 +36,7 @@ export function App() {
       .catch(() => {});
   }, [user]);
 
-  const [view, setView] = useState<'Board' | 'Scan' | 'Labels'>('Board');
+  const [view, setView] = useState<'Board' | 'Scan' | 'Labels' | 'Orders'>('Board');
 
   const [signingIn, setSigningIn] = useState(false);
 
@@ -81,16 +82,16 @@ export function App() {
 
         {/* Bottom bar on phones, where a thumb can reach it. */}
         <nav className="fixed inset-x-0 bottom-0 z-10 flex gap-1 border-t border-white/10 bg-denim/90 p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur md:static md:mt-6 md:w-fit md:rounded-full md:border md:bg-white/5 md:p-1 print:hidden">
-          {(['Board', 'Scan', ...(user.role === 'WORKER' ? [] : ['Labels'])] as (typeof view)[]).map((name) => (
+          {(['Board', 'Scan', ...(user.role === 'WORKER' ? [] : ['Labels']), ...(user.role === 'OWNER' ? ['Orders'] : [])] as (typeof view)[]).map((name) => (
             <button key={name} onClick={() => setView(name)} aria-current={view === name ? 'page' : undefined}
-              className={`relative flex-1 rounded-full px-6 py-3 md:py-2 ${view === name ? 'text-denim' : 'text-muted'}`}>
+              className={`relative flex-1 rounded-full px-3 py-3 md:px-6 md:py-2 ${view === name ? 'text-denim' : 'text-muted'}`}>
               {view === name && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-full bg-tailor" />}
               <span className="relative font-medium">{name}</span>
             </button>
           ))}
         </nav>
 
-        {view === 'Scan' ? <Scan user={user} /> : view === 'Labels' && user.role !== 'WORKER' ? <Labels /> : <Board user={user} />}
+        {view === 'Orders' && user.role === 'OWNER' ? <Orders /> : view === 'Scan' ? <Scan user={user} /> : view === 'Labels' && user.role !== 'WORKER' ? <Labels /> : <Board user={user} />}
 
         {view === 'Board' && team.length > 0 && (
           <section className="mt-10">

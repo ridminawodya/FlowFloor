@@ -5,6 +5,7 @@ import { AuthGuard } from './auth/auth.guard.js';
 import { BoardController } from './board/board.controller.js';
 import { BoardGateway } from './board/board.gateway.js';
 import { ScanController } from './board/scan.controller.js';
+import { OrdersController } from './board/orders.controller.js';
 import { requireEnv } from './db.js';
 import { HealthController } from './health.controller.js';
 import { PrismaModule } from './prisma.service.js';
@@ -14,7 +15,7 @@ import { PrismaModule } from './prisma.service.js';
     PrismaModule,
     JwtModule.register({ secret: requireEnv('JWT_SECRET'), signOptions: { expiresIn: '12h' } }),
   ],
-  controllers: [HealthController, AuthController, BoardController, ScanController],
+  controllers: [HealthController, AuthController, BoardController, ScanController, OrdersController],
   providers: [AuthGuard, BoardGateway],
 })
 export class AppModule {}

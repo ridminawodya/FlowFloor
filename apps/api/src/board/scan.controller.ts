@@ -36,12 +36,16 @@ export class ScanController {
       this.db.bundle.findUnique({
         where: { qrCode },
         include: {
+          order: { select: { status: true } },
           scans: { where: { active: true }, include: { user: { select: { name: true } } } },
         },
       }),
       this.db.stage.findMany({ orderBy: { sequence: 'asc' } }),
     ]);
     if (!bundle) throw new NotFoundException(`No bundle has the code ${qrCode}`);
+    if (bundle.order.status !== 'OPEN') {
+      throw new ConflictException(`The order for ${qrCode} is closed`);
+    }
     if (!Number.isInteger(rejectedQty) || rejectedQty < 0 || rejectedQty > bundle.quantity) {
       throw new BadRequestException(`Rejected pieces must be 0 to ${bundle.quantity}`);
     }
