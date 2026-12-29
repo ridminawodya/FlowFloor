@@ -1,0 +1,91 @@
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  SUPERVISOR
+  WORKER
+}
+
+enum OrderStatus {
+  OPEN
+  COMPLETED
+  CANCELLED
+}
+
+model Stage {
+  id            Int         @id @default(autoincrement())
+  name          String      @unique
+  sequence      Int         @unique
+  dailyCapacity Int
+  users         User[]
+  scans         ScanEvent[]
+
+  @@map("stages")
+}
+
+model User {
+  id        String      @id @default(uuid()) @db.Uuid
+  staffCode String      @unique
+  name      String
+  pinHash   String
+  role      Role
+  stageId   Int?
+  stage     Stage?      @relation(fields: [stageId], references: [id])
+  active    Boolean     @default(true)
+  scans     ScanEvent[] @relation("scannedBy")
+  voided    ScanEvent[] @relation("voidedBy")
+
+  @@map("users")
+}
+
+model Order {
+  id        String      @id @default(uuid()) @db.Uuid
+  code      String      @unique
+  buyer     String
+  style     String
+  quantity  Int
+  dueDate   DateTime    @db.Date
+  status    OrderStatus @default(OPEN)
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  bundles   Bundle[]
+
+  @@map("orders")
+}
+
+model Bundle {
+  id       String      @id @default(uuid()) @db.Uuid
+  orderId  String      @db.Uuid
+  order    Order       @relation(fields: [orderId], references: [id])
+  qrCode   String      @unique
+  size     String
+  colour   String
+  quantity Int
+  scans    ScanEvent[]
+
+  @@index([orderId])
+  @@map("bundles")
+}
+
+model ScanEvent {
+  // Created on the phone, so a repeated sync cannot save the scan twice.
+  id          String    @id @db.Uuid
+  bundleId    String    @db.Uuid
+  bundle      Bundle    @relation(fields: [bundleId], references: [id])
+  stageId     Int
+  stage       Stage     @relation(fields: [stageId], references: [id])
+  userId      String    @db.Uuid
+  user        User      @relation("scannedBy", fields: [userId], references: [id])
+  rejectedQty Int       @default(0)
+  scannedAt   DateTime  @db.Timestamptz(3)
+  receivedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  // true while the scan counts, null once a supervisor undoes it.
+  active      Boolean?  @default(true)
+  voidedAt    DateTime? @db.Timestamptz(3)
+  voidedById  String?   @db.Uuid
+  voidedBy    User?     @relation("voidedBy", fields: [voidedById], references: [id])
+
+  @@unique([bundleId, stageId, active])
+  @@map("scan_events")
+}
