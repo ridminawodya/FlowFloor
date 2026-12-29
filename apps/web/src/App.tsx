@@ -1,8 +1,7 @@
-import { motion, MotionConfig } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 import { useEffect, useState } from 'react';
+import { Board } from './Board';
 import { Login } from './Login';
-
-const stages = ['Cutting', 'Sewing', 'Finishing', 'Packing'];
 
 export interface User {
   id: string;
@@ -42,7 +41,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="mx-auto max-w-4xl px-5 py-10">
+      <main className="mx-auto max-w-6xl px-5 py-10">
         {!user ? (
           <Login onSignIn={setUser} />
         ) : (
@@ -59,26 +58,7 @@ export function App() {
           </button>
         </header>
 
-        {/* A stitched thread joins the four stations in the order work moves. */}
-        <ol className="mt-10 flex flex-col md:flex-row">
-          {stages.map((stage, i) => (
-            <li key={stage} className="flex flex-1 flex-col md:flex-row md:items-center">
-              <div className={`rounded-lg bg-panel px-4 py-5 md:flex-1 ${user.stage?.name === stage ? 'ring-2 ring-tailor' : ''}`}>
-                <h2 className="font-display text-xl">{stage}</h2>
-                <p className="text-sm text-muted">{user.stage?.name === stage ? 'Your stage' : 'Orders come next'}</p>
-              </div>
-              {i < stages.length - 1 && (
-                <motion.span
-                  aria-hidden
-                  className="ml-6 h-6 border-l-2 border-dashed border-tailor md:ml-0 md:h-0 md:w-6 md:border-l-0 md:border-t-2"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.25 * (i + 1) }}
-                />
-              )}
-            </li>
-          ))}
-        </ol>
+        <Board user={user} />
 
         {team.length > 0 && (
           <section className="mt-10">
