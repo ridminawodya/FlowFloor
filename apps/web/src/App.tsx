@@ -1,6 +1,7 @@
 import { motion, MotionConfig } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { Board } from './Board';
+import { Landing } from './Landing';
 import { Labels } from './Labels';
 import { Login } from './Login';
 import { Scan } from './Scan';
@@ -36,10 +37,13 @@ export function App() {
 
   const [view, setView] = useState<'Board' | 'Scan' | 'Labels'>('Board');
 
+  const [signingIn, setSigningIn] = useState(false);
+
   async function signOut() {
     const res = await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
     if (res?.ok) {
       setView('Board');
+      setSigningIn(false);
       setUser(null);
     }
   }
@@ -50,7 +54,14 @@ export function App() {
     <MotionConfig reducedMotion="user">
       <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 md:pb-10">
         {!user ? (
-          <Login onSignIn={setUser} />
+          signingIn ? (
+            <>
+              <button onClick={() => setSigningIn(false)} className="text-muted">← Back</button>
+              <Login onSignIn={setUser} />
+            </>
+          ) : (
+            <Landing onSignIn={() => setSigningIn(true)} />
+          )
         ) : (
           <>
         <header className="flex items-center justify-between gap-3 print:hidden">
