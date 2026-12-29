@@ -1,33 +1,12 @@
 // Fictional demo workshop. Safe to run twice: it does nothing if data exists.
-import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
-import { PrismaPg } from '@prisma/adapter-pg';
+import { randomUUID } from 'node:crypto';
+import { dbOptions, hashPin } from './db.js';
 import { PrismaClient, Role } from './generated/prisma/client.js';
 
-try {
-  process.loadEnvFile(fileURLToPath(new URL('../.env', import.meta.url)));
-} catch {
-  // No .env file: the host provides the variables.
-}
-
-const url = process.env.DATABASE_URL;
 const pin = process.env.SEED_PIN ?? '';
-if (!url) throw new Error('DATABASE_URL is missing from apps/api/.env');
 if (!/^\d{6}$/.test(pin)) throw new Error('SEED_PIN in apps/api/.env must be 6 digits');
 
-// Encrypted, without certificate verification, for any remote database.
-const local = ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
-const db = new PrismaClient({
-  adapter: new PrismaPg({
-    connectionString: url,
-    ssl: local ? false : { rejectUnauthorized: false },
-  }),
-});
-
-function hashPin(value: string) {
-  const salt = randomBytes(16);
-  return `${salt.toString('hex')}:${scryptSync(value, salt, 32).toString('hex')}`;
-}
+const db = new PrismaClient(dbOptions());
 
 const daysFromNow = (days: number) => new Date(Date.now() + days * 86_400_000);
 
