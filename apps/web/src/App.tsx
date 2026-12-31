@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Board } from './Board';
 import { Landing } from './Landing';
 import { Labels } from './Labels';
+import { sync } from './offline';
 import { Login } from './Login';
 import { Scan } from './Scan';
 import { Orders } from './Orders';
@@ -23,10 +24,31 @@ export function App() {
   const [team, setTeam] = useState<User[]>([]);
 
   useEffect(() => {
-    fetch('/api/auth/me')
-      .then(async (res) => setUser(res.ok ? await res.json() : null))
-      .catch(() => setUser(null));
+    // Without signal, carry on as the last person who signed in on this device.
+    const saved = () => JSON.parse(localStorage.getItem('ff_user') ?? 'null') as User | null;
+    fetch('/api/auth/me', { signal: AbortSignal.timeout(6000) })
+      .then(async (res) => {
+        if (res.ok) return setUser(await res.json());
+        if (res.status >= 500) return setUser(saved());
+        localStorage.removeItem('ff_user');
+        setUser(null);
+      })
+      .catch(() => setUser(saved()));
   }, []);
+
+  // Remember who is signed in, and send waiting scans whenever possible.
+  useEffect(() => {
+    if (!user) return;
+    localStorage.setItem('ff_user', JSON.stringify(user));
+    const run = () => void sync(user.id);
+    run();
+    window.addEventListener('online', run);
+    const timer = window.setInterval(run, 15_000);
+    return () => {
+      window.removeEventListener('online', run);
+      window.clearInterval(timer);
+    };
+  }, [user]);
 
   useEffect(() => {
     setTeam([]);
@@ -42,7 +64,10 @@ export function App() {
 
   async function signOut() {
     const res = await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null);
-    if (res?.ok) {
+    if (!res?.ok) return window.alert('Connect to the internet to sign out.');
+    {
+      localStorage.removeItem('ff_user');
+      localStorage.removeItem('ff_board');
       setView('Board');
       setSigningIn(false);
       setUser(null);

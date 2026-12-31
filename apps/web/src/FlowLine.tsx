@@ -41,7 +41,6 @@ export function FlowLine({ stages }: { stages: { name: string; waiting: number }
               <motion.div className="h-full rounded-full" style={{ background: stageColors[i % 4] }}
                 initial={{ width: 0 }} animate={{ width: `${(stage.waiting / most) * 100}%` }} />
             </div>
-            <p className="mt-1 h-4 text-xs text-muted">{stage.waiting === most ? 'Most waiting' : ''}</p>
           </li>
         ))}
       </ol>

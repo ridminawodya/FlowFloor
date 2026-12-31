@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "barcode-detector": "^3.2.6",
+    "dexie": "^4.4.7",
     "motion": "^15.0.3",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",

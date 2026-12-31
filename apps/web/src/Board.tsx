@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import type { User } from './App';
+import { Warnings } from './Warnings';
 import { CountUp, FlowLine, Ring, stageColors } from './FlowLine';
 
 interface Order {
@@ -128,6 +129,7 @@ export function Board({ user }: { user: User }) {
 
       {data && canAdvance && (
         <>
+          <Warnings refresh={data} />
           <FlowLine stages={data.stages.map((s) => ({ name: s.name, waiting: waitingAt(data.orders, s.id) }))} />
           <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
             {[{ id: '', buyer: 'All orders' }, ...data.orders].map((o) => (

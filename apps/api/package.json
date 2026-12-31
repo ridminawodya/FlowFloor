@@ -6,6 +6,7 @@
     "generate": "prisma generate",
     "build": "prisma generate && tsc -p tsconfig.json",
     "dev": "prisma generate && tsc -p tsconfig.json && concurrently -k \"tsc -p tsconfig.json --watch --preserveWatchOutput\" \"node --watch dist/main.js\"",
+    "test": "npm run build && node --test dist/board/forecast.test.js",
     "seed": "npm run build && node dist/seed.js"
   },
   "dependencies": {

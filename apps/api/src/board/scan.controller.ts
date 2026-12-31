@@ -1,6 +1,6 @@
 import {
   BadRequestException, Body, ConflictException, Controller, Get, HttpCode,
-  NotFoundException, Param, ParseUUIDPipe, Post, Req, UseGuards,
+  NotFoundException, Param, ParseUUIDPipe, Post, Req, UnauthorizedException, UseGuards,
 } from '@nestjs/common';
 import { AuthGuard, Roles, type AuthedRequest } from '../auth/auth.guard.js';
 import { PrismaService } from '../prisma.service.js';
@@ -19,13 +19,22 @@ export class ScanController {
   @Post('scans')
   @HttpCode(200)
   async scan(
-    @Body() body: { id?: string; qrCode?: string; rejectedQty?: number } | undefined,
+    @Body() body: { id?: string; userId?: string; qrCode?: string; stageId?: number; rejectedQty?: number; scannedAt?: string } | undefined,
     @Req() req: AuthedRequest,
   ) {
     const id = String(body?.id ?? '');
     const qrCode = String(body?.qrCode ?? '').trim().toUpperCase();
     const rejectedQty = Number(body?.rejectedQty ?? 0);
     if (!UUID.test(id) || !qrCode) throw new BadRequestException('Scan is incomplete');
+
+    // A phone's queued scan must never be saved under someone else's name.
+    if (body?.userId && body.userId !== req.user.id) {
+      throw new UnauthorizedException('Sign in as the person who scanned');
+    }
+    // Keep the phone's time unless its clock is clearly wrong.
+    const sent = Date.parse(body?.scannedAt ?? '');
+    const age = Date.now() - sent;
+    const scannedAt = age > -300_000 && age < 30 * 86_400_000 ? new Date(sent) : new Date();
 
     // The same scan sent again is answered, never saved twice.
     if (await this.db.scanEvent.findUnique({ where: { id } })) {
@@ -55,7 +64,7 @@ export class ScanController {
     const stage =
       req.user.role === 'WORKER'
         ? stages.find((s) => s.id === req.user.stage?.id)
-        : stages.find((s) => !done.has(s.id));
+        : stages.find((s) => (body?.stageId ? s.id === body.stageId : !done.has(s.id)));
     if (!stage) throw new ConflictException(`${qrCode} has nothing left to record`);
 
     const earlier = bundle.scans.find((s) => s.stageId === stage.id);
@@ -67,7 +76,7 @@ export class ScanController {
       await this.db.scanEvent.create({
         data: {
           id, bundleId: bundle.id, stageId: stage.id, userId: req.user.id,
-          rejectedQty, scannedAt: new Date(),
+          rejectedQty, scannedAt,
         },
       });
     } catch (error) {

@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
 import type { User } from './App';
+import { discard, enqueue, listQueue, sync, type Queued } from './offline';
 
 // Serve the QR decoder from this app, not a CDN, ready for offline use.
 prepareZXingModule({
@@ -24,6 +25,45 @@ export function Scan({ user }: { user: User }) {
   // One ID per scanned bundle, reused if Save is retried.
   const scanId = useRef('');
   const canUndo = user.role !== 'WORKER';
+  const [queue, setQueue] = useState<Queued[]>([]);
+  const [stageId, setStageId] = useState('');
+  const [stages] = useState<{ id: number; name: string }[]>(
+    () => JSON.parse(localStorage.getItem('ff_board') ?? 'null')?.board.stages ?? [],
+  );
+
+  useEffect(() => {
+    const read = () => void listQueue(user.id).then(setQueue);
+    read();
+    window.addEventListener('ff-queue', read);
+    return () => window.removeEventListener('ff-queue', read);
+  }, [user.id]);
+
+  // Every scan is stored on the phone first, then sent.
+  async function save() {
+    if (canUndo && !stageId && !navigator.onLine) {
+      return setResult({ ok: false, message: 'Offline: choose the stage first.' });
+    }
+    setBusy(true);
+    const id = scanId.current || crypto.randomUUID();
+    try {
+      await enqueue({
+        id, userId: user.id, qrCode: code.trim().toUpperCase(), rejectedQty: Number(rejected),
+        stageId: Number(stageId) || undefined, scannedAt: new Date().toISOString(),
+      });
+      await sync(user.id);
+      // A sync already running may have missed this scan, so run once more.
+      await sync(user.id);
+      const left = (await listQueue(user.id)).find((s) => s.id === id);
+      setResult(left?.error ? { ok: false, message: left.error }
+        : { ok: true, message: left ? 'Saved on this phone. It will sync when you are online.' : 'Synced with the server.' });
+      setCode('');
+      scanId.current = '';
+      await loadRecent();
+    } catch {
+      setResult({ ok: false, message: 'This phone could not store the scan. Try again.' });
+    }
+    setBusy(false);
+  }
 
   const found = useCallback((value: string) => {
     scanId.current = crypto.randomUUID();
@@ -120,10 +160,18 @@ export function Scan({ user }: { user: User }) {
           onChange={(e) => setRejected(e.target.value)}
           className="mt-1 w-full rounded-lg bg-panel px-4 py-3 text-lg" />
       </label>
-      <button disabled={busy || !code.trim()}
-        onClick={() => send('/api/scans', { id: scanId.current, qrCode: code, rejectedQty: Number(rejected) })}
+      {canUndo && (
+        <label className="mt-3 block">
+          Stage
+          <select value={stageId} onChange={(e) => setStageId(e.target.value)} className="mt-1 w-full rounded-lg bg-panel px-4 py-3">
+            <option value="">Next waiting (online only)</option>
+            {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>
+      )}
+      <button disabled={busy || !code.trim()} onClick={save}
         className="mt-4 w-full rounded-xl border-2 border-thread py-4 text-lg disabled:opacity-40">
-        {user.stage ? `Save: ${user.stage.name} done` : 'Save next stage as done'}
+        {user.stage ? `Save: ${user.stage.name} done` : 'Save as done'}
       </button>
 
       <div role="status" className="mt-4">
@@ -140,6 +188,24 @@ export function Scan({ user }: { user: User }) {
           </motion.p>
         )}
       </div>
+
+      {queue.length > 0 && (
+        <>
+          <h2 className="mt-6 font-display text-xl">On this phone ({queue.length})</h2>
+          <ul className="divide-y divide-white/10">
+            {queue.map((s) => (
+              <li key={s.id} className="flex items-center justify-between gap-3 py-2">
+                <span>{s.qrCode}<br />
+                  <small className={s.error ? 'text-alert' : 'text-tailor'}>{s.error ?? 'Waiting to sync'}</small>
+                </span>
+                {s.error && (
+                  <button onClick={() => discard(s.id)} className="rounded-md border border-white/20 px-4 py-2">Dismiss</button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       {recent.length > 0 && (
         <>
